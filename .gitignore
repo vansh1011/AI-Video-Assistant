@@ -1,3 +1,21 @@
-.env
+# Python
 .venv/
 __pycache__/
+*.pyc
+
+# Environment variables
+.env
+
+# Downloaded audio and video
+downloads/
+uploads/
+
+# AI models
+models/
+
+# Vector database
+chroma_db/
+
+# Generated files
+*.wav
+*.mp3
