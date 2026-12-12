@@ -15,3 +15,10 @@ def create_embedding(chunks:list):
 
     return embedding
 
+def question_embedding(question):
+    
+    embedding = model.encode(
+        question
+    )
+    
+    return embedding

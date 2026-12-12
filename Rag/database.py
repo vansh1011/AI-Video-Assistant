@@ -11,7 +11,16 @@ def store_data(chunks,embedding):
         ids=[f"chunk_{i}" for i in range(len(chunks))],
         documents = chunks,
         embeddings=embedding.tolist(),
-        metadatas=[{f"chunk_number : {i}"} for i in range(len(chunks))],
-
+       metadatas=[
+        {"chunk_number": i}
+        for i in range(len(chunks))
+        ]
     )
     
+def search_data(question_embedding):
+    result = collection.query(
+        query_embeddings=question_embedding,
+        n_results=4,
+    )
+    return result
+
