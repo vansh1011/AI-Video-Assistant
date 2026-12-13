@@ -1,10 +1,15 @@
-# AI Video Assistant 
+# 🎬 AI Video Assistant
 
-An AI-powered video understanding application that lets users interact with video content through natural-language questions. Instead of watching an entire video to find a specific piece of information, users can ask questions and retrieve relevant answers from the video's transcript using **Retrieval-Augmented Generation (RAG)**.
+**Ask questions about a video in plain English and get answers from what was actually said.**
 
-The project transforms video content into searchable knowledge by combining audio processing, speech recognition, text embeddings, and vector-based semantic search.
+A Retrieval-Augmented Generation (RAG) app that turns video content into a searchable knowledge base.
 
-##  Key Features
+![Home Page](assets/home.png)
+
+
+![Working Example](assets/demo.png)
+
+## ✨ Features
 
 - 🎙️ Speech-to-text transcription of video audio
 - 🔍 Semantic search over the transcript
