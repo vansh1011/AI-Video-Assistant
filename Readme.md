@@ -1,55 +1,81 @@
-# AI Video Assistant 
+# 🎬 AI Video Assistant
 
-An AI-powered video understanding application that lets users interact with video content through natural-language questions. Instead of watching an entire video to find a specific piece of information, users can ask questions and retrieve relevant answers from the video's transcript using **Retrieval-Augmented Generation (RAG)**.
+**Ask questions about a video in plain English and get answers from what was actually said.**
 
-The project transforms video content into searchable knowledge by combining audio processing, speech recognition, text embeddings, and vector-based semantic search.
+A Retrieval-Augmented Generation (RAG) app that turns video content into a searchable knowledge base.
 
-##  Key Features
+![AI Video Assistant demo](assets/demo.png)
 
-- **YouTube Audio Extraction:** Extract audio from YouTube videos using `yt-dlp` and FFmpeg.
-- **Audio Preprocessing:** Convert audio into mono, 16 kHz WAV format for efficient speech recognition.
-- **Audio Chunking:** Divide long audio files into smaller 10-minute segments to make transcription manageable.
-- **Speech-to-Text:** Generate transcripts locally using `faster-whisper`.
-- **Intelligent Text Chunking:** Split transcripts into smaller, overlapping text chunks using LangChain's `RecursiveCharacterTextSplitter`.
-- **Vector Embeddings:** Convert transcript chunks into 384-dimensional vector representations using Hugging Face's `all-MiniLM-L6-v2`.
-- **Vector Database:** Store transcript chunks, embeddings, and associated metadata in ChromaDB.
-- **Semantic Search:** Retrieve relevant transcript segments based on the meaning of a user's question rather than relying only on keyword matching.
+## ✨ Features
 
-##  Tech Stack
+- 🎙️ Speech-to-text transcription of video audio
+- 🔍 Semantic search over the transcript
+- 💬 Natural-language questions and answers about the video
 
-| Technology | Purpose |
-|---|---|
-| Python | Core application logic |
-| yt-dlp | YouTube audio extraction |
-| FFmpeg | Audio conversion and processing |
-| Librosa | Audio preprocessing and resampling |
-| SoundFile | Reading and writing audio files |
-| faster-whisper | Local speech recognition |
-| LangChain | Transcript text splitting |
-| Hugging Face | Text embedding model |
-| Sentence Transformers | Generating text embeddings |
-| ChromaDB | Vector storage and semantic retrieval |
+## 🧠 How It Works
 
-##  How It Works
+```mermaid
+flowchart LR
+    A[Video] --> B[Transcription<br/>Groq Whisper]
+    B --> C[Text Chunks]
+    C --> D[Gemini Embeddings]
+    D --> E[(Vector Store)]
+    F[Your Question] --> G[Retrieval]
+    E --> G
+    G --> H[LLM Answer]
+```
 
-The application follows a multi-stage processing pipeline:
+## 🛠️ Tech Stack
 
-1. **Audio Extraction:** Retrieves audio from a YouTube video.
-2. **Audio Processing:** Converts the audio into a standardized format and splits it into manageable segments.
-3. **Transcription:** Processes each audio segment using a locally running Whisper model and combines the resulting transcripts.
-4. **Text Splitting:** Divides the complete transcript into smaller chunks with overlapping context.
-5. **Embedding Generation:** Generates vector embeddings for each transcript chunk using `all-MiniLM-L6-v2`.
-6. **Vector Storage:** Stores the original text, corresponding embeddings, and metadata in ChromaDB.
-7. **Semantic Retrieval:** Converts a user's question into an embedding and searches ChromaDB for the most relevant transcript chunks.
+| Layer | Technology |
+| --- | --- |
+| Language | Python |
+| Orchestration | LangChain |
+| Transcription | Groq Whisper |
+| Embeddings | Google Gemini |
+| Vector store | ChromaDB |
 
-##  RAG Architecture
+## 🚀 Getting Started
 
-The project uses a Retrieval-Augmented Generation (RAG) approach.
+### Prerequisites
 
-Rather than passing an entire video transcript to an LLM, the system retrieves only the transcript segments relevant to the user's question. These retrieved segments can then serve as context for generating grounded answers.
+- Python 3.10 or newer
+- A Groq API key
+- A Google Gemini API key
 
-**Current implementation:** Audio extraction, preprocessing, transcription, text chunking, embedding generation, and ChromaDB storage, with semantic retrieval being developed.
+### Installation
 
-##  Project Objective
+```bash
+git clone https://github.com/<your-username>/<your-repo>.git
+cd <your-repo>
+python -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+```
 
-The goal is to build a practical video-understanding system that makes long-form video content easier to search, explore, and understand through natural-language interaction.
+On Windows, activate with `venv\Scripts\activate`.
+
+### Environment Variables
+
+Create a `.env` file in the project root:
+
+```env
+GROQ_API_KEY=your_groq_key
+GOOGLE_API_KEY=your_gemini_key
+```
+
+### Run
+
+```bash
+python <your-entry-file>.py
+```
+
+## 🗺️ Roadmap
+
+- [ ] Web interface
+- [ ] Online deployment with vectors stored in Neon
+- [ ] Improved features and security
+
+## 👤 Author
+
+**Vansh Parmar**
