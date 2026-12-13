@@ -19,3 +19,7 @@ chroma_db/
 # Generated files
 *.wav
 *.mp3
+
+node_modules/
+server/.env
+client/dist/
