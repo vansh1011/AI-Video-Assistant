@@ -1,9 +1,11 @@
+import hmac
 import importlib
 import os
 import threading
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 
@@ -25,10 +27,50 @@ embedding_module = load_module("Rag.embedding")
 audio_processing = load_module("audio_processing")
 transcription = load_module("transcribe")
 
+BLOCKED_MESSAGE = (
+    "YouTube blocked our request because this demo runs on free hosting. "
+    "You can still ask questions about the videos that are already added."
+)
+BLOCKED_SIGNS = ("sign in to confirm", "not a bot", "http error 429", "http error 403")
+
+
+class DownloadLog:
+    def __init__(self):
+        self.errors = []
+
+    def debug(self, message):
+        pass
+
+    def info(self, message):
+        pass
+
+    def warning(self, message):
+        print(message)
+
+    def error(self, message):
+        self.errors.append(message)
+        print(message)
+
+
+download_log = DownloadLog()
+audio_source.ydl_opts["logger"] = download_log
+
+if os.getenv("RENDER") and not os.getenv("AI_KEY"):
+    raise RuntimeError("Set AI_KEY before running online.")
+
 app = FastAPI()
 jobs = {}
 worker = ThreadPoolExecutor(max_workers=1)
 collection_lock = threading.Lock()
+
+
+@app.middleware("http")
+async def require_key(request: Request, call_next):
+    expected = os.getenv("AI_KEY", "")
+    received = request.headers.get("x-ai-key", "")
+    if request.url.path != "/health" and expected and not hmac.compare_digest(received.encode(), expected.encode()):
+        return JSONResponse({"detail": "The AI key is missing or wrong."}, status_code=401)
+    return await call_next(request)
 
 
 class ProcessRequest(BaseModel):
@@ -45,14 +87,6 @@ def collection_name(video_id):
     return f"video_{video_id.replace('-', '')}"
 
 
-def drop_collection(video_id):
-    with collection_lock:
-        try:
-            database.client.delete_collection(collection_name(video_id))
-        except Exception:
-            pass
-
-
 def update_job(video_id, **changes):
     jobs[video_id] = {**jobs.get(video_id, {}), **changes}
 
@@ -60,8 +94,12 @@ def update_job(video_id, **changes):
 def run_pipeline(video_id, url):
     try:
         update_job(video_id, status="downloading")
+        download_log.errors.clear()
         audio_path = audio_source.get_audio(url)
         if not audio_path:
+            details = " ".join(download_log.errors).lower()
+            if any(sign in details for sign in BLOCKED_SIGNS):
+                raise RuntimeError(BLOCKED_MESSAGE)
             raise RuntimeError("The audio could not be downloaded. Check the link and try again.")
 
         title = os.path.splitext(os.path.basename(audio_path))[0]
@@ -79,9 +117,8 @@ def run_pipeline(video_id, url):
             raise RuntimeError("No speech was found in this video.")
         embedding = embedding_module.create_embedding(chunks)
 
-        drop_collection(video_id)
         with collection_lock:
-            database.collection = database.client.get_or_create_collection(name=collection_name(video_id))
+            database.collection_name = collection_name(video_id)
             database.store_data(chunks, embedding)
 
         update_job(video_id, status="ready", transcript=transcript)
@@ -106,10 +143,10 @@ def job(video_id: str):
 @app.post("/ask")
 def ask(request: AskRequest):
     with collection_lock:
-        try:
-            database.collection = database.client.get_collection(name=collection_name(request.video_id))
-        except Exception:
+        name = collection_name(request.video_id)
+        if not database.has_data(name):
             raise HTTPException(status_code=404, detail="This video is not indexed. Add it again.")
+        database.collection_name = name
         try:
             answer = retrieval.ask_question(request.question)
         except Exception as error:
@@ -120,4 +157,9 @@ def ask(request: AskRequest):
 @app.delete("/videos/{video_id}", status_code=204)
 def remove(video_id: str):
     jobs.pop(video_id, None)
-    drop_collection(video_id)
+    database.delete_data(collection_name(video_id))
+
+
+@app.get("/health")
+def health():
+    return {"ok": True}

@@ -1,0 +1,14 @@
+fastapi
+uvicorn
+python-dotenv
+psycopg[binary]
+langchain
+langchain-core
+langchain-groq
+langchain-google-genai
+langchain-text-splitters
+groq
+yt-dlp[default]
+deno
+librosa
+soundfile

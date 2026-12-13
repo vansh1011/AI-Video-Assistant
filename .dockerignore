@@ -1,0 +1,11 @@
+.env
+**/.env
+.venv
+models
+downloads
+chroma
+chroma_db
+client
+server
+__pycache__
+**/__pycache__

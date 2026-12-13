@@ -17,6 +17,7 @@ export const migrate = () =>
       error TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT now()
     );
+    ALTER TABLE videos ADD COLUMN IF NOT EXISTS origin TEXT NOT NULL DEFAULT 'local';
     CREATE TABLE IF NOT EXISTS messages (
       id BIGSERIAL PRIMARY KEY,
       video_id UUID NOT NULL REFERENCES videos(id) ON DELETE CASCADE,

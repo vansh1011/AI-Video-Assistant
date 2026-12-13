@@ -1,10 +1,13 @@
 import { Router } from "express";
 import { ai } from "./ai.js";
 import { pool, query } from "./db.js";
+import { ownerOnly, questionLimits, videoLimits } from "./limits.js";
 
 export const router = Router();
 
 const summary = "id, url, title, status, done, total, error, created_at";
+const origin = process.env.RENDER ? "cloud" : "local";
+const youtubeHosts = ["youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be"];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 async function sync(video) {
@@ -40,17 +43,18 @@ router.param("id", async (req, res, next, id) => {
 });
 
 router.get("/videos", async (req, res) => {
-  const active = await query("SELECT id, status FROM videos WHERE status NOT IN ('ready', 'failed')");
+  ai.wake();
+  const active = await query("SELECT id, status FROM videos WHERE status NOT IN ('ready', 'failed') AND origin = $1", [origin]);
   await Promise.all(active.map(sync));
   res.json(await query(`SELECT ${summary} FROM videos ORDER BY created_at DESC`));
 });
 
-router.post("/videos", async (req, res) => {
+router.post("/videos", videoLimits, async (req, res) => {
   const url = String(req.body?.url ?? "").trim();
-  if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol)) {
-    return res.status(400).json({ error: "Paste a full video link that starts with http or https." });
+  if (!URL.canParse(url) || !["http:", "https:"].includes(new URL(url).protocol) || !youtubeHosts.includes(new URL(url).hostname)) {
+    return res.status(400).json({ error: "Paste a full YouTube link." });
   }
-  const [video] = await query(`INSERT INTO videos (url) VALUES ($1) RETURNING ${summary}`, [url]);
+  const [video] = await query(`INSERT INTO videos (url, origin) VALUES ($1, $2) RETURNING ${summary}`, [url, origin]);
   await start(video);
   res.status(201).json(video);
 });
@@ -61,15 +65,16 @@ router.get("/videos/:id", async (req, res) => {
   res.json({ transcript: details.transcript, messages });
 });
 
-router.post("/videos/:id/retry", async (req, res) => {
+router.post("/videos/:id/retry", videoLimits, async (req, res) => {
   if (req.video.status !== "failed") return res.status(409).json({ error: "This video is not in a failed state." });
-  await query("UPDATE videos SET status = 'queued', error = NULL, done = 0, total = 0 WHERE id = $1", [req.video.id]);
+  await query("UPDATE videos SET status = 'queued', error = NULL, done = 0, total = 0, origin = $2 WHERE id = $1", [req.video.id, origin]);
   await start(req.video);
   res.sendStatus(202);
 });
 
-router.post("/videos/:id/messages", async (req, res) => {
+router.post("/videos/:id/messages", questionLimits, async (req, res) => {
   const question = String(req.body?.question ?? "").trim();
+  if (question.length > 1000) return res.status(400).json({ error: "Keep the question under 1000 characters." });
   if (!question) return res.status(400).json({ error: "Type a question first." });
   if (req.video.status !== "ready") return res.status(409).json({ error: "This video is still being processed." });
   const { answer } = await ai.ask(req.video.id, question);
@@ -89,7 +94,9 @@ router.post("/videos/:id/messages", async (req, res) => {
   }
 });
 
-router.delete("/videos/:id", async (req, res) => {
+const ownerUnlessFailed = (req, res, next) => (req.video.status === "failed" ? next() : ownerOnly(req, res, next));
+
+router.delete("/videos/:id", ownerUnlessFailed, async (req, res) => {
   if (!["ready", "failed"].includes(req.video.status)) {
     return res.status(409).json({ error: "Wait for processing to finish before removing this video." });
   }

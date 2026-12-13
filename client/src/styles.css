@@ -84,10 +84,10 @@ main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .screen a { color: #fff; }
 .heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin: 1.1rem 0; }
 .heading h1 { font-size: 1.5rem; overflow-wrap: anywhere; }
-.processing, .failed { background: var(--paper); border-radius: 16px; padding: 1.5rem; }
+.processing, .stage > .failed { background: var(--paper); border-radius: 16px; padding: 1.5rem; }
 .processing p { margin-top: 0.75rem; }
-.failed { border: 1px solid #f2c4c1; }
-.failed p { margin-bottom: 1rem; overflow-wrap: anywhere; }
+.stage > .failed { border: 1px solid #f2c4c1; }
+.stage > .failed p { margin-bottom: 1rem; overflow-wrap: anywhere; }
 .transcript { background: var(--paper); border-radius: 16px; padding: 1.5rem; }
 .transcript-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
 .transcript-head h2 { font-size: 1.15rem; }

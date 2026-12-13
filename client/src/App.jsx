@@ -36,6 +36,12 @@ export default function App() {
   }, [refresh]);
 
   useEffect(() => {
+    if (!notice || videos.length) return;
+    const timer = setTimeout(refresh, 5000);
+    return () => clearTimeout(timer);
+  }, [notice, videos.length, refresh]);
+
+  useEffect(() => {
     if (!busy) return;
     const timer = setInterval(refresh, 2500);
     return () => clearInterval(timer);
