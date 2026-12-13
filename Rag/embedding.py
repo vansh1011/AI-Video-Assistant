@@ -1,24 +1,24 @@
-from sentence_transformers import SentenceTransformer
 
-model = SentenceTransformer(
-        "sentence-transformers/all-MiniLM-L6-v2"
+
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
+from dotenv import load_dotenv
+
+load_dotenv()
+
+model = GoogleGenerativeAIEmbeddings(
+    model="gemini-embedding-001"
+
 )
 
-
 def create_embedding(chunks:list):
-    
-    embedding = model.encode(
+    embedding = model.embed_documents(
         chunks,
-        batch_size=6,
-        show_progress_bar=True
+        batch_size = 6
+        
         )
-
     return embedding
 
 def question_embedding(question):
-    
-    embedding = model.encode(
-        question
-    )
-    
+    embedding = model.embed_query(question)
     return embedding
+
