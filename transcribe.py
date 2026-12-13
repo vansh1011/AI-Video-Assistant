@@ -39,3 +39,29 @@
         
     
 #     return transcribe
+import os
+
+from dotenv import load_dotenv
+from groq import Groq
+from langchain_core.runnables import RunnableLambda
+
+load_dotenv()
+
+client = Groq()
+
+
+def translate_audio(audio_path: str):
+    with open(audio_path, "rb") as file:
+        result = client.audio.translations.create(
+            file=(os.path.basename(audio_path), file.read()),
+            model="whisper-large-v3",
+            temperature=0,
+        )
+    return result.text
+
+
+transcriber = RunnableLambda(translate_audio).with_retry(stop_after_attempt=3)
+
+
+def transcribe_audio(audio_path: str):
+    return transcriber.invoke(audio_path)

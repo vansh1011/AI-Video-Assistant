@@ -1,15 +1,15 @@
 
 from Rag.database import search_data
-from Rag.embedding import create_embedding , question_embedding
+from Rag.embedding import  question_embedding
 from Rag.llm import genrate_answer
 
 def ask_question(question):
 
 
-    question_embedding = question_embedding(question)
+    question_embedding1 = question_embedding(question)
 
  
-    results = search_data(question_embedding)
+    results = search_data(question_embedding1)
 
 
     documents = results["documents"][0]
