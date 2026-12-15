@@ -1,4 +1,4 @@
-# 🎬 AI Video Assistant
+# AI Video Assistant
 
 **Ask questions about a video in plain English and get answers from what was actually said.**
 
@@ -7,13 +7,13 @@ A Retrieval-Augmented Generation (RAG) app that turns video content into a searc
 ![Home Page](assets/home.png)
 
 
-![Working Example](assets/demo.png)
+
 
 ## ✨ Features
 
-- 🎙️ Speech-to-text transcription of video audio
-- 🔍 Semantic search over the transcript
-- 💬 Natural-language questions and answers about the video
+-  Speech-to-text transcription of video audio
+-  Semantic search over the transcript
+- Natural-language questions and answers about the video
 
 ## 🧠 How It Works
 
@@ -27,6 +27,7 @@ flowchart LR
     E --> G
     G --> H[LLM Answer]
 ```
+![Working Example](assets/demo.png)
 
 ## 🛠️ Tech Stack
 
