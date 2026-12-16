@@ -1,11 +1,16 @@
 import hmac
 import importlib
+import json
 import os
+import re
 import threading
+import urllib.parse
+import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
+from google import genai
 from pydantic import BaseModel
 
 
@@ -91,25 +96,72 @@ def update_job(video_id, **changes):
     jobs[video_id] = {**jobs.get(video_id, {}), **changes}
 
 
+def watch_url(url):
+    match = re.search(r"(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([\w-]{11})", url)
+    if not match:
+        raise ValueError("That is not a YouTube video link.")
+    return f"https://www.youtube.com/watch?v={match.group(1)}"
+
+
+def video_title(url):
+    query = urllib.parse.urlencode({"url": url, "format": "json"})
+    try:
+        with urllib.request.urlopen(f"https://www.youtube.com/oembed?{query}", timeout=10) as response:
+            return json.load(response)["title"]
+    except Exception:
+        return None
+
+
+def transcribe_from_link(url):
+    client = genai.Client(api_key=os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+    interaction = client.interactions.create(
+        model=os.getenv("GEMINI_VIDEO_MODEL", "gemini-3.8-flash"),
+        input=[
+            {
+                "type": "text",
+                "text": "Write down everything that is said in this video, from start to end, "
+                "translated into English. Return only the spoken words as plain paragraphs. "
+                "Do not summarize, and do not add headings, speaker names or timestamps.",
+            },
+            {"type": "video", "uri": url},
+        ],
+    )
+    if interaction.status != "completed":
+        raise RuntimeError("The video is too long to read from its link. Try a shorter one.")
+    return (interaction.output_text or "").strip()
+
+
+def transcribe_from_audio(video_id, audio_path):
+    title = os.path.splitext(os.path.basename(audio_path))[0]
+    update_job(video_id, status="preparing", title=title)
+    audio_chunks = audio_processing.processing_audio(audio_path)
+
+    transcript = ""
+    for index, audio_chunk in enumerate(audio_chunks):
+        update_job(video_id, status="transcribing", done=index, total=len(audio_chunks))
+        transcript += transcription.transcribe_audio(audio_chunk)
+    return transcript
+
+
 def run_pipeline(video_id, url):
     try:
         update_job(video_id, status="downloading")
         download_log.errors.clear()
         audio_path = audio_source.get_audio(url)
-        if not audio_path:
+        if audio_path:
+            transcript = transcribe_from_audio(video_id, audio_path)
+        else:
             details = " ".join(download_log.errors).lower()
-            if any(sign in details for sign in BLOCKED_SIGNS):
-                raise RuntimeError(BLOCKED_MESSAGE)
-            raise RuntimeError("The audio could not be downloaded. Check the link and try again.")
-
-        title = os.path.splitext(os.path.basename(audio_path))[0]
-        update_job(video_id, status="preparing", title=title)
-        audio_chunks = audio_processing.processing_audio(audio_path)
-
-        transcript = ""
-        for index, audio_chunk in enumerate(audio_chunks):
-            update_job(video_id, status="transcribing", done=index, total=len(audio_chunks))
-            transcript += transcription.transcribe_audio(audio_chunk)
+            blocked = any(sign in details for sign in BLOCKED_SIGNS)
+            link = watch_url(url)
+            update_job(video_id, status="transcribing", title=video_title(link), done=0, total=0)
+            try:
+                transcript = transcribe_from_link(link)
+            except Exception as error:
+                print(f"Link transcription failed: {error}")
+                if blocked:
+                    raise RuntimeError(BLOCKED_MESSAGE)
+                raise RuntimeError("The video could not be read. Check that it is public and try again.")
 
         update_job(video_id, status="indexing")
         chunks = splitting.text_spliter(transcript)
